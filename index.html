@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>FrameVerse | Ultimate Gallery + Interactive Map</title>
+  <script src="https://cdn.tailwindcss.com">
+  </script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js">
+  </script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body 
+    { cursor: none;
+         overflow-x: hidden;
+          transition: background 0.3s,
+           color 0.3s;
+            background: #0a0f1e; 
+            color: #fff; 
+            font-family:
+             system-ui, sans-serif; }
+    .magic-cursor
+     { width: 28px;
+         height: 28px; 
+         border: 2px solid #a855f7; 
+         border-radius: 50%;
+          position: fixed; 
+          pointer-events: none;
+           z-index: 9999; 
+           transition: transform 0.12s ease, width 0.2s, height 0.2s, background 0.2s; 
+           transform: translate(-50%, -50%);
+            backdrop-filter: invert(1); 
+            mix-blend-mode: difference; box-shadow: 0 0 12px rgba(168,85,247,0.5); }
+    .magic-cursor.hover
+     { width: 52px; 
+        height: 52px;
+         background: rgba(168,85,247,0.3);
+         border-color: #c084fc; 
+         transform: translate(-50%, -50%) scale(1.1);
+          backdrop-filter: blur(2px); 
+          mix-blend-mode: normal; }
+    @media (hover: none) and (pointer: coarse) { body { cursor: auto; } .magic-cursor { display: none; } }
+    .glass-card { background: rgba(255,255,255,0.05); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.12); transition: all 0.3s ease; }
+    .glass-card:hover { background: rgba(255,255,255,0.1); transform: translateY(-6px); border-color: rgba(168,85,247,0.5); }
+    .carousel-3d { perspective: 1400px; overflow-x: auto; padding: 2rem 1rem; scrollbar-width: thin; scrollbar-color: #a855f7 transparent; }
+    .carousel-3d::-webkit-scrollbar { height: 6px; }
+    .carousel-3d::-webkit-scrollbar-thumb { background: #a855f7; border-radius: 10px; }
+    .carousel-track { display: flex; gap: 2rem; justify-content: center; min-width: max-content; padding: 0 2rem; }
+    .carousel-card { width: 280px; flex-shrink: 0; transform-style: preserve-3d; transition: transform 0.5s cubic-bezier(0.2, 0.9, 0.4, 1.1); border-radius: 1.5rem; overflow: hidden; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.2); position: relative; height: 220px; }
+    .carousel-card:hover { transform: rotateY(20deg) scale(1.08) translateZ(40px); box-shadow: 0 40px 50px -15px black; }
+    .carousel-card img { width: 100%; height: 100%; object-fit: cover; }
+    .carousel-card .overlay { position: absolute; bottom: 0; left: 0; right: 0; background: linear-gradient(to top, rgba(0,0,0,0.8), transparent); padding: 1rem; color: #fff; font-weight: 600; font-size: 0.95rem; }
+    .gallery-img { transition: transform 0.4s ease; }
+    .group-card:hover .gallery-img { transform: scale(1.08); }
+    .lightbox-overlay { background: rgba(0,0,0,0.96); backdrop-filter: blur(20px); z-index: 1000; }
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+    .fade-up { animation: fadeUp 0.7s ease-out forwards; }
+    #map { height: 420px; border-radius: 1rem; z-index: 1; border: 1px solid rgba(255,255,255,0.1); }
+    body.light-mode { background: #f0f2f8 !important; color: #1e293b !important; }
+    body.light-mode .bg-gradient-to-br { background: linear-gradient(135deg, #fef9ff 0%, #e9eef5 100%) !important; }
+    body.light-mode .glass-card { background: rgba(255,255,255,0.7); border-color: rgba(0,0,0,0.08); }
+    body.light-mode .glass-card:hover { background: rgba(255,255,255,0.85); }
+    body.light-mode .carousel-card { background: rgba(255,255,255,0.9); border-color: rgba(0,0,0,0.1); }
+    body.light-mode .carousel-card .overlay { color: #fff; }
+    body.light-mode .text-white, body.light-mode .text-white\/80, body.light-mode .text-white\/70, body.light-mode .text-white\/60, body.light-mode .text-white\/40 { color: #1e293b !important; }
+    body.light-mode .hero-gradient { background: linear-gradient(135deg, #1e293b, #6d28d9) !important; background-clip: text !important; -webkit-background-clip: text !important; color: transparent !important; }
+    body.light-mode #map { border-color: rgba(0,0,0,0.1); }
+    body.light-mode input, body.light-mode textarea { color: #1e293b !important; background: rgba(255,255,255,0.7) !important; }
+    body.light-mode input::placeholder, body.light-mode textarea::placeholder { color: #64748b !important; }
+    body.light-mode header { background: rgba(255,255,255,0.7) !important; border-bottom-color: rgba(0,0,0,0.1) !important; }
+    body.light-mode header .text-white\/80 { color: #1e293b !important; }
+    body.light-mode .bg-black\/40 { background: rgba(255,255,255,0.7) !important; }
+    body.light-mode .bg-white\/10 { background: rgba(0,0,0,0.05) !important; }
+    .spinner { width: 44px; height: 44px; border: 4px solid rgba(139,92,246,0.2); border-top-color: #a855f7; border-radius: 50%; animation: spin 0.8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .no-scrollbar::-webkit-scrollbar { height: 0; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <div id="loading-fallback" style="display:flex;align-items:center;justify-content:center;height:100vh;flex-direction:column;gap:1rem;background:#0a0f1e;color:#fff;font-family:system-ui;">
+    <div class="spinner"></div>
+    <p style="font-size:1.1rem;opacity:0.7;">Loading FrameVerse …</p>
+    <p style="font-size:0.85rem;opacity:0.4;max-width:320px;text-align:center;">If this takes too long, check your internet.</p>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js">
+  </script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js">
+  </script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.9/babel.min.js">
+  </script>
+
+  <script type="text/babel">
+    // ---- DATA ----
+    const ALL_CITIES = ['Mumbai', 'Paris', 'Tokyo', 'New York', 'London', 'Bali', 'Goa', 'Dubai', 'Sydney', 'Rome', 'Cape Town', 'Bangkok'];
+    const storyPhases = ['Sunrise', 'Morning', 'Evening', 'Night'];
+    const categories = ['Nature', 'Travel', 'City', 'People', 'Animals'];
+    const randomLikes = () => Math.floor(Math.random() * 600) + 40;
+    const generatePhotos = () => {
+      const titles = ["Mystic Forest","Urban Twilight","Golden Hour","Coastal Serenity","Street Bites","Alpine Sunrise","Temple Whisper","Neon Nights","Wild Encounter","Retro Diner","Desert Mirage","Ocean Whispers","Autumn Path","Historic Ruins","Festival Lights","Rainy Reflections","Mountain Majesty","Sunset Pier","Botanical Garden","Old Library","Modernist","Serene Lake","Blossom Path","Canyon Edge","Aurora Borealis","City Reflections","Tropical Leaves","Snow Peaks","Vintage Market","Lake Stillness","Rooftop Dreams","Starry Night","Meadow Peace","Volcanic Crater","Cherry Blossom","Monsoon Magic","Frozen Falls","Desert Oasis","Coral Reef","Vineyard Sunset","Ancient Temple","Busy Bazaar","Quiet Village","Lighthouse View","Misty Hills","Pink City","Golden Temple","Silent Valley","Wild Safari","Urban Rooftop"];
+      const pidPool = [1015,104,107,116,120,125,137,142,155,158,169,175,183,190,196,200,210,219,225,230,240,250,260,270,280,290,300,310,320,330,340,350,360,370,380,390,400,410,420,430,440,450,460,470,480,490,500,510,520,530];
+      const photos = [];
+      for (let i = 1; i <= 200; i++) {
+        const location = ALL_CITIES[i % ALL_CITIES.length];
+        const likes = randomLikes();
+        const title = titles[i % titles.length] + ` ${i}`;
+        const pid = pidPool[i % pidPool.length];
+        photos.push({ id: i, src: `https://picsum.photos/id/${pid}/600/500`, category: categories[i % categories.length], title, likes, liked: false, location, storyPhase: storyPhases[i % storyPhases.length] });
+      }
+      return photos;
+    };
+    let allPhotos = generatePhotos();
+
+    // ---- React ----
+    const { useState, useEffect, useRef, useMemo } = React;
+
+    const MagicCursor = () => {
+      useEffect(() => {
+        const cursor = document.querySelector('.magic-cursor');
+        if (!cursor) return;
+        const move = (e) => { cursor.style.left = e.clientX + 'px'; cursor.style.top = e.clientY + 'px'; };
+        const addHover = () => cursor.classList.add('hover');
+        const removeHover = () => cursor.classList.remove('hover');
+        const els = document.querySelectorAll('button, a, .interactive, .group-card, .carousel-card, input, .category-btn');
+        els.forEach(el => { el.addEventListener('mouseenter', addHover); el.addEventListener('mouseleave', removeHover); });
+        window.addEventListener('mousemove', move);
+        return () => { window.removeEventListener('mousemove', move); els.forEach(el => { el.removeEventListener('mouseenter', addHover); el.removeEventListener('mouseleave', removeHover); }); };
+      }, []);
+      return <div className="magic-cursor"></div>;
+    };
+
+    const Lightbox = ({ images, startIndex, onClose }) => {
+      const [idx, setIdx] = useState(startIndex);
+      const touchStart = useRef(0);
+      const img = images[idx];
+      const prev = () => setIdx(p => (p === 0 ? images.length-1 : p-1));
+      const next = () => setIdx(p => (p === images.length-1 ? 0 : p+1));
+      useEffect(() => {
+        const handleKey = (e) => { if (e.key === 'ArrowLeft') prev(); if (e.key === 'ArrowRight') next(); if (e.key === 'Escape') onClose(); };
+        window.addEventListener('keydown', handleKey);
+        return () => window.removeEventListener('keydown', handleKey);
+      }, []);
+      const handleDownload = async () => {
+        try { const resp = await fetch(img.src); const blob = await resp.blob(); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `${img.title.replace(/\s/g,'_')}.jpg`; a.click(); URL.revokeObjectURL(url); } catch(_) { window.open(img.src, '_blank'); }
+      };
+      const handleShare = async () => {
+        if (navigator.share) { try { await navigator.share({ title: img.title, text: `Explore ${img.category} on FrameVerse`, url: img.src }); } catch(_) {} }
+        else { try { await navigator.clipboard.writeText(img.src); alert('✨ Link copied!'); } catch(_) { alert('Long press to save'); } }
+      };
+      return (
+        <div className="fixed inset-0 z-50 lightbox-overlay flex items-center justify-center" onClick={onClose}>
+          <div className="relative max-w-5xl w-full mx-4" onClick={e => e.stopPropagation()}>
+            <div className="relative flex justify-center items-center" onTouchStart={e => touchStart.current = e.touches[0].clientX} onTouchEnd={e => { let diff = touchStart.current - e.changedTouches[0].clientX; if (Math.abs(diff) > 50) diff > 0 ? next() : prev(); }}>
+              <button onClick={prev} className="absolute left-2 md:left-6 text-white bg-black/50 rounded-full w-10 h-10 flex items-center justify-center hover:bg-black/70"><i className="fas fa-chevron-left text-xl"></i></button>
+              <div className="flex flex-col items-center">
+                <img src={img.src} alt={img.title} className="max-h-[70vh] object-contain rounded-2xl shadow-2xl" />
+                <div className="mt-5 bg-black/60 backdrop-blur-md px-6 py-3 rounded-full flex flex-wrap gap-4 text-white text-sm justify-center">
+                  <span><i className="fas fa-heart text-rose-400 mr-1"></i> {img.likes}</span>
+                  <span><i className="fas fa-camera mr-1"></i> {img.category}</span>
+                  <span><i className="fas fa-image mr-1"></i> {idx+1}/{images.length}</span>
+                  <button onClick={handleDownload} className="hover:text-purple-300"><i className="fas fa-download"></i> Download</button>
+                  <button onClick={handleShare} className="hover:text-purple-300"><i className="fas fa-share-alt"></i> Share</button>
+                </div>
+              </div>
+              <button onClick={next} className="absolute right-2 md:right-6 text-white bg-black/50 rounded-full w-10 h-10 flex items-center justify-center hover:bg-black/70"><i className="fas fa-chevron-right text-xl"></i></button>
+            </div>
+            <div className="text-center text-white/60 text-sm mt-4">← swipe →   or   ← arrow keys →</div>
+            <button onClick={onClose} className="absolute top-5 right-5 text-white bg-black/50 rounded-full w-10 h-10 text-xl hover:bg-black/70">✕</button>
+          </div>
+        </div>
+      );
+    };
+
+    const ImageCard = ({ image, onLike, onOpen }) => (
+      <div className="group-card glass-card rounded-2xl overflow-hidden cursor-pointer interactive">
+        <div className="overflow-hidden relative">
+          <img src={image.src} alt={image.title} className="gallery-img w-full h-56 object-cover" onClick={() => onOpen(image)} />
+          <div className="absolute top-2 left-2 bg-black/60 backdrop-blur text-[10px] text-white px-2 py-1 rounded-full opacity-0 group-hover:opacity-100 flex gap-1"><i className="fas fa-search-plus"></i> Zoom</div>
+        </div>
+        <div className="p-3 flex justify-between items-center">
+          <div><h3 className="text-white font-semibold text-sm truncate">{image.title}</h3><p className="text-white/60 text-xs">{image.location}</p></div>
+          <button onClick={(e) => { e.stopPropagation(); onLike(image.id); }} className={`flex gap-1 px-2 py-1 rounded-full text-xs transition ${image.liked ? 'bg-rose-500 text-white' : 'bg-white/10 text-white/80'}`}>
+            <i className={image.liked ? "fas fa-heart" : "far fa-heart"}></i> <span>{image.likes}</span>
+          </button>
+        </div>
+      </div>
+    );
+
+    const PhotoGrid = ({ photos, onLike, onOpen }) => (
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
+        {photos.map(p => <ImageCard key={p.id} image={p} onLike={onLike} onOpen={onOpen} />)}
+      </div>
+    );
+
+    const ContactForm = () => {
+      const [formData, setFormData] = useState({ name: '', email: '', mobile: '', comment: '' });
+      const handleSubmit = (e) => {
+        e.preventDefault();
+        alert(`✨ Thank you ${formData.name}! Your review has been submitted. We'll get back soon.`);
+        setFormData({ name: '', email: '', mobile: '', comment: '' });
+      };
+      return (
+        <div className="max-w-2xl mx-auto glass-card rounded-2xl p-8 mt-6">
+          <h3 className="text-2xl font-bold mb-4 text-center"><i className="fas fa-envelope mr-2 text-purple-400"></i>Contact Us</h3>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <input type="text" placeholder="Full Name" required value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} className="w-full px-4 py-2 rounded-full bg-white/10 border border-white/20 focus:ring-2 focus:ring-purple-400 text-white" />
+            <input type="email" placeholder="Email Address" required value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} className="w-full px-4 py-2 rounded-full bg-white/10 border border-white/20 focus:ring-2 focus:ring-purple-400 text-white" />
+            <input type="tel" placeholder="Mobile Number" required value={formData.mobile} onChange={e => setFormData({...formData, mobile: e.target.value})} className="w-full px-4 py-2 rounded-full bg-white/10 border border-white/20 focus:ring-2 focus:ring-purple-400 text-white" />
+            <textarea placeholder="Your Comment / Review" rows="3" required value={formData.comment} onChange={e => setFormData({...formData, comment: e.target.value})} className="w-full px-4 py-2 rounded-2xl bg-white/10 border border-white/20 focus:ring-2 focus:ring-purple-400 text-white"></textarea>
+            <button type="submit" className="w-full bg-gradient-to-r from-purple-600 to-pink-600 py-2 rounded-full font-semibold interactive">Submit Review</button>
+          </form>
+        </div>
+      );
+    };
+
+    const MapComponent = ({ onLocationSelect }) => {
+      const mapRef = useRef(null);
+      useEffect(() => {
+        if (!mapRef.current) return;
+        const map = L.map(mapRef.current).setView([20, 0], 2);
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', { attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> contributors' }).addTo(map);
+        const coords = { Mumbai: [19.0760,72.8777], Paris:[48.8566,2.3522], Tokyo:[35.6895,139.6917], 'New York':[40.7128,-74.0060], London:[51.5074,-0.1278], Bali:[-8.3405,115.0920], Goa:[15.2993,74.1240], Dubai:[25.2048,55.2708], Sydney:[-33.8688,151.2093], Rome:[41.9028,12.4964], 'Cape Town':[-33.9249,18.4241], Bangkok:[13.7367,100.5231] };
+        Object.entries(coords).forEach(([city, latlng]) => {
+          const marker = L.marker(latlng).addTo(map);
+          marker.bindPopup(`<b>${city}</b><br>📸 Click to explore photos`);
+          marker.on('click', () => onLocationSelect(city));
+        });
+        return () => map.remove();
+      }, []);
+      return <div id="map" ref={mapRef} className="w-full h-96 rounded-xl border border-white/20 mb-6"></div>;
+    };
+
+    const App = () => {
+      const [photos, setPhotos] = useState(allPhotos);
+      const [currentView, setCurrentView] = useState('home');
+      const [lightboxImage, setLightboxImage] = useState(null);
+      const [searchAI, setSearchAI] = useState('');
+      const [aiResults, setAiResults] = useState([]);
+      const [battlePair, setBattlePair] = useState(null);
+      const [battleVotes, setBattleVotes] = useState({ left: 0, right: 0 });
+      const [journeyStep, setJourneyStep] = useState(0);
+      const journeySteps = ['Sunrise', 'Morning', 'Evening', 'Night'];
+      const [selectedCity, setSelectedCity] = useState('');
+      const [cityPhotos, setCityPhotos] = useState([]);
+      const [darkMode, setDarkMode] = useState(true);
+
+      const handleLike = (id) => {
+        setPhotos(prev => prev.map(p => p.id === id ? { ...p, liked: !p.liked, likes: p.liked ? p.likes-1 : p.likes+1 } : p));
+      };
+      const openLightbox = (img) => setLightboxImage(img);
+
+      useEffect(() => {
+        if (searchAI.trim() === '') { setAiResults([]); return; }
+        const q = searchAI.toLowerCase();
+        const hits = photos.filter(p => p.title.toLowerCase().includes(q) || p.location.toLowerCase().includes(q) || p.category.toLowerCase().includes(q));
+        setAiResults(hits.slice(0, 16));
+      }, [searchAI, photos]);
+
+      const journeyPhotos = useMemo(() => photos.filter(p => p.storyPhase === journeySteps[journeyStep]), [journeyStep, photos]);
+
+      const randomDiscovery = () => {
+        const shuffled = [...photos].sort(() => 0.5 - Math.random()).slice(0, 16);
+        setAiResults(shuffled);
+        setCurrentView('aiSearch');
+        setSearchAI('');
+      };
+
+      const handleCitySelect = (city) => {
+        setSelectedCity(city);
+        const filtered = photos.filter(p => p.location === city);
+        setCityPhotos(filtered.slice(0, 20));
+        setCurrentView('map');
+      };
+
+      const generateBattle = () => {
+        const all = [...photos];
+        const r1 = all[Math.floor(Math.random() * all.length)];
+        let r2 = all[Math.floor(Math.random() * all.length)];
+        while (r2.id === r1.id) r2 = all[Math.floor(Math.random() * all.length)];
+        setBattlePair({ left: r1, right: r2 });
+        setBattleVotes({ left: 0, right: 0 });
+      };
+      useEffect(() => { generateBattle(); }, []);
+
+      const vote = (side) => {
+        if (side === 'left') setBattleVotes(prev => ({ ...prev, left: prev.left + 1 }));
+        else setBattleVotes(prev => ({ ...prev, right: prev.right + 1 }));
+        alert('✅ Vote submitted!');
+      };
+
+      useEffect(() => {
+        if (darkMode) document.body.classList.remove('light-mode');
+        else document.body.classList.add('light-mode');
+      }, [darkMode]);
+
+      const toggleDarkMode = () => setDarkMode(prev => !prev);
+      const navItems = ['Home', 'Discover', 'Battles', 'Contact', 'Map'];
+
+      const renderView = () => {
+        switch(currentView) {
+          case 'home':
+            return (
+              <>
+                <section className="py-16 text-center fade-up">
+                  <h2 className="text-5xl md:text-7xl font-bold bg-gradient-to-r from-white to-purple-200 bg-clip-text text-transparent hero-gradient">Visual Journey</h2>
+                  <p className="text-white/70 mt-3">Explore timeline: Sunrise → Morning → Evening → Night</p>
+                  <div className="flex justify-center gap-4 mt-6 flex-wrap">
+                    {journeySteps.map((step, idx) => <button key={step} onClick={() => { setJourneyStep(idx); setCurrentView('journey'); }} className="px-4 py-2 rounded-full bg-white/10 hover:bg-purple-600 transition interactive">{step}</button>)}
+                  </div>
+                  <button onClick={randomDiscovery} className="mt-6 bg-purple-600 px-6 py-2 rounded-full text-white font-semibold shadow-lg interactive"><i className="fas fa-random mr-2"></i> Surprise Me!</button>
+                </section>
+                <div className="max-w-7xl mx-auto px-4">
+                  <h3 className="text-2xl font-semibold mb-4"><i className="fas fa-cube-rotate text-purple-400"></i> 3D Carousel</h3>
+                  <div className="carousel-3d no-scrollbar">
+                    <div className="carousel-track">
+                      {photos.slice(0,8).map((img, idx) => (
+                        <div key={img.id} className="carousel-card interactive" style={{ transform: `rotateY(${idx%2===0?'-5deg':'5deg'})` }}>
+                          <img src={img.src} alt={img.title} />
+                          <div className="overlay">{img.title}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+                <div className="max-w-7xl mx-auto px-4 py-8">
+                  <h3 className="text-2xl font-semibold mb-4">✨ Trending Collections (200+ Photos)</h3>
+                  <PhotoGrid photos={photos.slice(0,12)} onLike={handleLike} onOpen={openLightbox} />
+                </div>
+              </>
+            );
+          case 'discover':
+            return (
+              <div className="max-w-7xl mx-auto px-4">
+                <div className="flex justify-between items-center mb-6 flex-wrap gap-3">
+                  <h2 className="text-3xl font-bold">Discover Gallery</h2>
+                  <button onClick={randomDiscovery} className="bg-purple-600 px-4 py-2 rounded-full text-sm"><i className="fas fa-random mr-1"></i>Surprise Me</button>
+                </div>
+                <PhotoGrid photos={photos.slice(0,24)} onLike={handleLike} onOpen={openLightbox} />
+              </div>
+            );
+          case 'battles':
+            return (
+              <div className="max-w-5xl mx-auto px-4">
+                <h2 className="text-3xl font-bold text-center mb-6">🔥 Image Battles</h2>
+                {battlePair && <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                  <div className="glass-card rounded-2xl p-4 text-center"><img src={battlePair.left.src} className="w-full h-80 object-cover rounded-xl cursor-pointer" onClick={() => openLightbox(battlePair.left)} /><button onClick={() => vote('left')} className="mt-3 bg-purple-600 px-6 py-2 rounded-full">Vote ({battleVotes.left})</button></div>
+                  <div className="glass-card rounded-2xl p-4 text-center"><img src={battlePair.right.src} className="w-full h-80 object-cover rounded-xl cursor-pointer" onClick={() => openLightbox(battlePair.right)} /><button onClick={() => vote('right')} className="mt-3 bg-pink-600 px-6 py-2 rounded-full">Vote ({battleVotes.right})</button></div>
+                </div>}
+                <div className="text-center mt-8"><button onClick={generateBattle} className="bg-white/10 px-6 py-2 rounded-full">New Battle <i className="fas fa-sync-alt ml-1"></i></button></div>
+              </div>
+            );
+          case 'contact':
+            return <ContactForm />;
+          case 'map':
+            return (
+              <div className="max-w-7xl mx-auto px-4">
+                <h2 className="text-3xl font-bold mb-4"><i className="fas fa-map-marked-alt mr-2 text-purple-400"></i>Explore by Interactive Map</h2>
+                <MapComponent onLocationSelect={handleCitySelect} />
+                {selectedCity ? (
+                  <div className="mt-6">
+                    <h3 className="text-2xl font-semibold mb-2">📸 Photos from <span className="text-purple-400">{selectedCity}</span></h3>
+                    <p className="text-white/60 mb-4">{cityPhotos.length} stunning images captured in {selectedCity}</p>
+                    {cityPhotos.length > 0 ? <PhotoGrid photos={cityPhotos} onLike={handleLike} onOpen={openLightbox} /> : <p className="text-center text-white/40 py-8">No photos found for this city yet.</p>}
+                  </div>
+                ) : (
+                  <div className="mt-6 glass-card rounded-2xl p-8 text-center">
+                    <i className="fas fa-map-marker-alt text-4xl text-purple-400 mb-3"></i>
+                    <p className="text-white/70">Click on any city marker on the map above, or select a city from the dropdown below.</p>
+                  </div>
+                )}
+                <div className="mt-8">
+                  <h3 className="text-xl font-semibold mb-3">🌍 Browse by City</h3>
+                  <div className="flex flex-wrap gap-3">
+                    {ALL_CITIES.map(city => <button key={city} onClick={() => handleCitySelect(city)} className="px-4 py-2 rounded-full bg-white/10 hover:bg-purple-600 transition interactive">{city}</button>)}
+                  </div>
+                </div>
+              </div>
+            );
+          case 'aiSearch':
+            return (
+              <div className="max-w-7xl mx-auto px-4">
+                <h2 className="text-3xl font-bold mb-4">🧠 AI Visual Search</h2>
+                <div className="relative mb-6"><i className="fas fa-search absolute left-3 top-3 text-white/40"></i><input type="text" placeholder="e.g., rainy city, peaceful mountains, Mumbai" value={searchAI} onChange={e => setSearchAI(e.target.value)} className="w-full pl-10 pr-4 py-2 rounded-full bg-white/10 border border-white/20 text-white" /></div>
+                <div className="flex justify-end mb-4"><button onClick={randomDiscovery} className="text-purple-400"><i className="fas fa-random mr-1"></i>Surprise Me</button></div>
+                <PhotoGrid photos={aiResults} onLike={handleLike} onOpen={openLightbox} />
+              </div>
+            );
+          case 'journey':
+            return (
+              <div className="max-w-7xl mx-auto px-4">
+                <h2 className="text-3xl font-bold mb-2">✨ Visual Journey: {journeySteps[journeyStep]}</h2>
+                <div className="flex gap-2 mb-6 flex-wrap">{journeySteps.map((s, idx) => <button key={s} onClick={() => setJourneyStep(idx)} className={`px-4 py-1 rounded-full text-sm transition ${journeyStep===idx ? 'bg-purple-600' : 'bg-white/10'}`}>{s}</button>)}</div>
+                <PhotoGrid photos={journeyPhotos} onLike={handleLike} onOpen={openLightbox} />
+                <button onClick={() => setCurrentView('home')} className="mt-6 text-purple-400">← Back Home</button>
+              </div>
+            );
+          default:
+            return <div className="text-center py-20">Select a section from navigation</div>;
+        }
+      };
+
+      return (
+        <>
+          <MagicCursor />
+          <div className="min-h-screen bg-gradient-to-br from-[#0A0F1E] via-[#111827] to-[#030617] text-white transition-colors duration-300">
+            <header className="sticky top-0 z-50 bg-black/40 backdrop-blur-xl border-b border-white/10">
+              <div className="max-w-7xl mx-auto px-5 py-3 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 cursor-pointer" onClick={() => setCurrentView('home')}>
+                  <i className="fas fa-cube text-purple-400 text-2xl"></i>
+                  <h1 className="text-xl font-bold bg-gradient-to-r from-purple-300 to-pink-300 bg-clip-text text-transparent">FrameVerse</h1>
+                </div>
+                <nav className="hidden md:flex gap-4 text-white/80 text-sm flex-wrap">
+                  {navItems.map(item => <button key={item} onClick={() => setCurrentView(item.toLowerCase())} className="hover:text-purple-300 transition interactive">{item}</button>)}
+                  <button onClick={() => setCurrentView('aiSearch')} className="hover:text-purple-300"><i className="fas fa-brain mr-1"></i>AI Search</button>
+                  <button onClick={() => setCurrentView('journey')} className="hover:text-purple-300"><i className="fas fa-clock mr-1"></i>Visual Journey</button>
+                </nav>
+                <button onClick={toggleDarkMode} className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center hover:bg-white/20 transition">
+                  <i className={darkMode ? "fas fa-sun text-yellow-300" : "fas fa-moon text-indigo-600"}></i>
+                </button>
+              </div>
+            </header>
+            <div className="py-6">{renderView()}</div>
+            <footer className="border-t border-white/10 py-6 text-center text-white/40 text-sm">FrameVerse • 200+ Stunning Images • Interactive Map • All Features Live</footer>
+          </div>
+          {lightboxImage && <Lightbox images={photos} startIndex={photos.findIndex(p => p.id === lightboxImage.id)} onClose={() => setLightboxImage(null)} />}
+        </>
+      );
+    };
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+    setTimeout(() => { const fb = document.getElementById('loading-fallback'); if (fb) fb.style.display = 'none'; }, 300);
+  </script>
+</body>
+</html>
